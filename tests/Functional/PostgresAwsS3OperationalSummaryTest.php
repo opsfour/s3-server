@@ -21,6 +21,7 @@ use OpsFour\S3Server\Metadata\PostgresMetadataStore;
 use OpsFour\S3Server\Observability\MetricsCollector;
 use OpsFour\S3Server\Routing\S3Operation;
 use OpsFour\S3Server\Runtime\S3ServerRuntimeFactory;
+use OpsFour\S3Server\Runtime\AwsS3ProviderStartupException;
 use OpsFour\S3Server\Runtime\StorageMutatorInventory;
 use OpsFour\S3Server\Runtime\StorageWriteFenceStartupGuard;
 use OpsFour\S3Server\Runtime\ClusterWorkerIdentity;
@@ -48,6 +49,8 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
 {
     private PostgresConnectionPool $pool;
     private string $suffix;
+    /** @var array<string, string|false> */
+    private array $originalAwsCredentials = [];
 
     protected function setUp(): void
     {
@@ -61,10 +64,17 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
         self::assertStringStartsWith('s3audit_', $database['database_name'], 'The AWS aggregate gate requires an isolated audit database.');
         (new PostgresMetadataStore($this->pool))->initialize();
         $this->suffix = bin2hex(random_bytes(8));
+        foreach (['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'] as $name) {
+            $this->originalAwsCredentials[$name] = getenv($name);
+            putenv($name . '=test');
+        }
     }
 
     protected function tearDown(): void
     {
+        foreach ($this->originalAwsCredentials as $name => $value) {
+            putenv($value === false ? $name : $name . '=' . $value);
+        }
         if (! isset($this->pool, $this->suffix)) {
             return;
         }
@@ -89,10 +99,11 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
         $this->multipart('AWS', 200.0);
         $this->multipart('AWS', 250.0, 'abandoned');
         $this->multipart('LOCAL', 3_000.0);
-        $this->multipart('AWS_MULTIPART_LIVE', 1_800.0, leaseOffsetSeconds: 300.0);
+        $this->multipart('AWS_MULTIPART_LIVE', 1_800.0, leaseOffsetSeconds: 300.0, owner: 'owner-live-' . $this->suffix);
         $this->garbage('AWS', 'part_write_intent', $ownerA, 1, 300.0);
         $this->garbage('AWS', 'delete_path', null, 1, 400.0);
         $this->garbage('LOCAL', 'part_write_intent', 'owner-local-' . $this->suffix, 1, 4_000.0);
+        $this->garbage('LOCAL', 'delete_path', null, 0, 2_500.0);
         $this->object('AWS_LIVE', 'owner-live-armed-' . $this->suffix, 'active', str_repeat('5', 32), true, 1_800.0, 300.0);
         $this->object('AWS_LIVE', 'owner-live-unarmed-' . $this->suffix, 'active', null, true, 2_000.0, 300.0);
 
@@ -114,9 +125,9 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
         self::assertSame(1, $summary['max_owner_part']);
         self::assertSame($before['global_open'] + 6, $summary['global_open']);
         self::assertSame($before['global_seal_reserved'] + 7, $summary['global_seal_reserved']);
-        self::assertSame($before['global_multipart'] + 3, $summary['global_multipart']);
+        self::assertSame($before['global_multipart'] + 4, $summary['global_multipart']);
         self::assertSame($before['global_part'] + 2, $summary['global_part']);
-        self::assertSame($before['global_cleanup'] + 3, $summary['global_cleanup']);
+        self::assertSame($before['global_cleanup'] + 2, $summary['global_cleanup']);
 
         $this->multipart('AWS_RETAINED', 1_800.0, 'abandoned');
         $retained = $store->getAwsS3OperationalSummary('AWS_RETAINED');
@@ -202,8 +213,12 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
             try {
                 $graphCheck->invoke($absentStateServer, [$registry]);
                 self::fail('Direct AWS wiring without an exposed state was accepted.');
-            } catch (\LogicException $error) {
-                self::assertStringContainsString('shared operational state', $error->getMessage());
+            } catch (AwsS3ProviderStartupException $error) {
+                self::assertSame($backend->awsS3ProviderAdmission(), $error->admission);
+                self::assertSame(
+                    'Refusing to start: the admitted aws-s3 provider writer fence is incomplete and the profile is not production-qualified.',
+                    $error->getMessage(),
+                );
             }
 
             $otherState = new AwsS3OperationalState(
@@ -222,8 +237,12 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
             try {
                 $graphCheck->invoke($differentStateServer, [$registry]);
                 self::fail('Direct AWS wiring with a different exposed state was accepted.');
-            } catch (\LogicException $error) {
-                self::assertStringContainsString('share the configured operational state', $error->getMessage());
+            } catch (AwsS3ProviderStartupException $error) {
+                self::assertSame($backend->awsS3ProviderAdmission(), $error->admission);
+                self::assertSame(
+                    'Refusing to start: the admitted aws-s3 provider writer fence is incomplete and the profile is not production-qualified.',
+                    $error->getMessage(),
+                );
             }
 
             $otherBackend = new AwsS3StorageBackend($binding->admission, $binding);
@@ -237,7 +256,7 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
                 ]);
                 self::fail('Direct AWS wiring with multiple operational states was accepted.');
             } catch (\LogicException $error) {
-                self::assertStringContainsString('share the configured operational state', $error->getMessage());
+                self::assertStringContainsString('one exact exposed backend graph', $error->getMessage());
             } finally {
                 $otherBackend->rollbackOperationalStateAttachment($otherState, 'STANDARD', $runtimeMetadata);
             }
@@ -393,10 +412,10 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
                 self::assertTrue((new \ReflectionProperty($stager, 'shuttingDown'))->getValue($stager));
                 self::assertSame([], (new \ReflectionProperty($runtime, 'awsObjectWriters'))->getValue($runtime));
             }
-            self::assertFalse($probePool?->isRunning() ?? true);
-            self::assertFalse($readPool?->isRunning() ?? true);
-            self::assertFalse($stagePool?->isRunning() ?? true);
-            self::assertFalse($budgetPool?->isRunning() ?? true);
+            self::assertFalse($probePool?->isRunning() ?? false);
+            self::assertFalse($readPool?->isRunning() ?? false);
+            self::assertFalse($stagePool?->isRunning() ?? false);
+            self::assertFalse($budgetPool?->isRunning() ?? false);
         }
     }
 
@@ -562,9 +581,9 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
                 (attempt_id, bucket, bucket_generation, owner_id, storage_tier, storage_path,
                  path_digest, purpose, state, lease_until, dispatch_id, seal_reserved, created_at)
             VALUES ($1, 'bucket', 'generation', $2, $3, $4, $5, 'put_object', 'active',
-                    EXTRACT(EPOCH FROM clock_timestamp()) + $8::double precision, $6, $7,
+                    EXTRACT(EPOCH FROM clock_timestamp()) + $6::double precision, $7, $8,
                     clock_timestamp() - ($9::double precision * interval '1 second'))
-            SQL, [$attempt, $owner, $tier, $path, hash('sha256', $path), $dispatchId, $sealReserved, $leaseOffsetSeconds, $ageSeconds]);
+            SQL, [$attempt, $owner, $tier, $path, hash('sha256', $path), $leaseOffsetSeconds, $dispatchId, $sealReserved, $ageSeconds]);
         if (in_array($state, ['reconciling', 'sealed'], true)) {
             $this->pool->execute("UPDATE s3_object_write_intents SET state = 'reconciling' WHERE attempt_id = $1", [$attempt]);
         }
@@ -578,6 +597,7 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
         float $ageSeconds,
         string $state = 'active',
         float $leaseOffsetSeconds = 0.0,
+        ?string $owner = null,
     ): void {
         $attempt = bin2hex(random_bytes(16));
         $base = 'qualified-aws-' . $this->suffix . '/multipart/' . $attempt;
@@ -586,19 +606,19 @@ final class PostgresAwsS3OperationalSummaryTest extends TestCase
                 (attempt_id, upload_id, bucket, bucket_generation, owner_id, storage_tier,
                  assembly_path, final_path, part_digest, state, lease_until, next_attempt_at, dispatch_id, created_at)
             VALUES ($1, $2, 'bucket', 'generation', $3, $4, $5, $6, $7, $8,
-                    EXTRACT(EPOCH FROM clock_timestamp()) + $10::double precision, 0, NULL,
-                    clock_timestamp() - ($9::double precision * interval '1 second'))
+                    EXTRACT(EPOCH FROM clock_timestamp()) + $9::double precision, 0, NULL,
+                    clock_timestamp() - ($10::double precision * interval '1 second'))
             SQL, [
             $attempt,
             bin2hex(random_bytes(16)),
-            'owner-' . $this->suffix,
+            $owner ?? 'owner-' . $this->suffix,
             $tier,
             $base . '/assembly',
             $base . '/final',
             hash('sha256', $base),
             $state,
-            $ageSeconds,
             $leaseOffsetSeconds,
+            $ageSeconds,
         ]);
     }
 

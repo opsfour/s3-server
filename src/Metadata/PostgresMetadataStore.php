@@ -4283,13 +4283,13 @@ final class PostgresMetadataStore implements MetadataStore, Crc64NvmeObjectMetad
                 FROM s3_object_write_intents WHERE storage_tier = $1
             ), part_rows AS (
                 SELECT owner_id, attempts, created_at FROM s3_storage_garbage
-                WHERE storage_tier = $1 AND operation = 'part_write_intent'
+                WHERE storage_tier = $2 AND operation = 'part_write_intent'
             ), cleanup_rows AS (
                 SELECT attempts, created_at FROM s3_storage_garbage
-                WHERE storage_tier = $1 AND operation <> 'part_write_intent'
+                WHERE storage_tier = $3 AND operation <> 'part_write_intent'
             ), multipart_rows AS (
                 SELECT owner_id, state, lease_until, created_at
-                FROM s3_multipart_write_intents WHERE storage_tier = $1
+                FROM s3_multipart_write_intents WHERE storage_tier = $4
             ), owner_object AS (
                 SELECT owner_id,
                        COUNT(*) FILTER (WHERE NOT seal_reserved OR state <> 'sealed') AS open_count,
@@ -4336,7 +4336,7 @@ final class PostgresMetadataStore implements MetadataStore, Crc64NvmeObjectMetad
                 COALESCE((SELECT retained_count FROM s3_multipart_completion_capacity WHERE id = 1), -1) AS global_multipart,
                 COALESCE((SELECT retained_count FROM s3_write_intent_capacity WHERE kind = 'part'), -1) AS global_part,
                 COALESCE((SELECT retained_count FROM s3_storage_cleanup_capacity WHERE id = 1), -1) AS global_cleanup
-            SQL, [$storageTier])->fetchRow();
+            SQL, [$storageTier, $storageTier, $storageTier, $storageTier])->fetchRow();
         if ($row === null) {
             throw new \RuntimeException('AWS operational summary is unavailable.');
         }
