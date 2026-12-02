@@ -56,6 +56,20 @@ final class PostgresObjectWriteIntentTest extends TestCase
         }
     }
 
+    public function test_same_lease_renewal_rejects_stale_token(): void
+    {
+        $reserved = $this->first->reserveObjectWriteIntent($this->intent('owner-same-lease'), 60.0);
+        $this->attempts[] = $reserved->attemptId;
+        $sameLease = $this->first->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 60.0);
+        self::assertNotNull($sameLease);
+        self::assertGreaterThanOrEqual($reserved->leaseUntil, $sameLease->leaseUntil);
+
+        $advanced = $this->second->renewObjectWriteIntent($sameLease->attemptId, $sameLease->leaseUntil, 120.0);
+        self::assertNotNull($advanced);
+        self::assertGreaterThan($sameLease->leaseUntil, $advanced->leaseUntil);
+        self::assertNull($this->first->renewObjectWriteIntent($sameLease->attemptId, $sameLease->leaseUntil, 120.0));
+    }
+
     public function test_db_clock_publish_rollback_claim_cas_and_retained_seal(): void
     {
         $reserved = $this->first->reserveObjectWriteIntent($this->intent('owner-a'), 60.0);

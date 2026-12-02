@@ -66,6 +66,7 @@ final class RemoteFlysystemFirstByteFaultTest extends TestCase
                     host: '127.0.0.1',
                     port: $port,
                     storagePath: $temp,
+                    storageTempDir: $temp,
                     allowUnfencedStorageForTests: true,
                     perClientRateLimit: 0,
                     notificationWorkerEnabled: false,

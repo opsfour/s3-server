@@ -166,7 +166,7 @@ final class StorageTierStartupTest extends TestCase
         $filesystem = new Filesystem(new BlockingFilesystemDriver());
         $serverStorage = new FilesystemBackend(sys_get_temp_dir(), $filesystem, $filesystem);
         $handlerStorage = new FilesystemBackend(sys_get_temp_dir(), $filesystem, $filesystem);
-        $config = new S3ServerConfig(storagePath: sys_get_temp_dir());
+        $config = new S3ServerConfig(storagePath: sys_get_temp_dir(), allowUnfencedStorageForTests: true);
         $server = new S3Server($config, $metadata, $serverStorage);
         $server->setStorageTierRegistry(new StorageTierRegistry([
             new StorageTier('STANDARD', $serverStorage, defaultWriteTier: true),

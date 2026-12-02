@@ -59,6 +59,23 @@ final class MysqlObjectWriteIntentTest extends TestCase
         }
     }
 
+    public function test_same_lease_renewal_and_stale_token_after_concurrent_advance(): void
+    {
+        $reserved = $this->first->reserveObjectWriteIntent($this->intent($this->ownerA, 'same-lease'), 60.0);
+        $sameLease = $this->first->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 60.0);
+        self::assertNotNull($sameLease);
+        self::assertGreaterThanOrEqual($reserved->leaseUntil, $sameLease->leaseUntil);
+
+        $this->first->transaction(function () use ($sameLease): void {
+            // Establish a repeatable-read snapshot before another connection advances the lease.
+            self::assertSame($sameLease->leaseUntil, $this->first->getObjectWriteIntent($sameLease->attemptId)?->leaseUntil);
+            $advanced = $this->second->renewObjectWriteIntent($sameLease->attemptId, $sameLease->leaseUntil, 120.0);
+            self::assertNotNull($advanced);
+            self::assertGreaterThan($sameLease->leaseUntil, $advanced->leaseUntil);
+            self::assertNull($this->first->renewObjectWriteIntent($sameLease->attemptId, $sameLease->leaseUntil, 120.0));
+        });
+    }
+
     public function test_publish_rollback_expiry_claim_and_permanent_seal(): void
     {
         $reserved = $this->first->reserveObjectWriteIntent($this->intent($this->ownerA, 'publish'), 60.0);

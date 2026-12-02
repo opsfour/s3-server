@@ -122,18 +122,26 @@ final class AwsS3MultipartFenceTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->writer->shutdown();
-        foreach ($this->oldEnvironment as $name => $value) {
-            putenv($value === false ? $name : $name . '=' . $value);
+        try {
+            $this->writer->shutdown();
+        } finally {
+            $this->providerRequests = [];
+            $this->providerBodies = [];
+            $this->beforeProviderRequest = null;
+            $this->mock->reset();
+            unset($this->writer, $this->backend, $this->mock, $this->metadata);
+            foreach ($this->oldEnvironment as $name => $value) {
+                putenv($value === false ? $name : $name . '=' . $value);
+            }
+            $entries = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator($this->base, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::CHILD_FIRST,
+            );
+            foreach ($entries as $entry) {
+                $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
+            }
+            @rmdir($this->base);
         }
-        $entries = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator($this->base, \FilesystemIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST,
-        );
-        foreach ($entries as $entry) {
-            $entry->isDir() ? @rmdir($entry->getPathname()) : @unlink($entry->getPathname());
-        }
-        @rmdir($this->base);
     }
 
     public function test_plain_part_and_completion_consume_both_exact_dispatches(): void

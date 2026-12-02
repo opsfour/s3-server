@@ -1830,12 +1830,12 @@ final class PostgresMetadataStore implements MetadataStore, Crc64NvmeObjectMetad
         self::validateObjectWriteLease($leaseSeconds);
         $row = $this->conn()->execute(<<<'SQL'
             UPDATE s3_object_write_intents
-            SET lease_until = EXTRACT(EPOCH FROM clock_timestamp()) + $1::double precision
+            SET lease_until = GREATEST(lease_until, EXTRACT(EPOCH FROM clock_timestamp()) + $1::double precision)
             WHERE attempt_id = $2 AND state = 'active' AND lease_until = $3::double precision
               AND lease_until > EXTRACT(EPOCH FROM clock_timestamp())
-              AND EXTRACT(EPOCH FROM clock_timestamp()) + $1::double precision > lease_until
+              AND EXTRACT(EPOCH FROM clock_timestamp()) + $4::double precision >= lease_until
             RETURNING *
-            SQL, [$leaseSeconds, $attemptId, sprintf('%.17F', $expectedLeaseUntil)])->fetchRow();
+            SQL, [$leaseSeconds, $attemptId, sprintf('%.17F', $expectedLeaseUntil), $leaseSeconds])->fetchRow();
 
         return $row === null ? null : self::objectWriteIntentFromRow($row);
     }

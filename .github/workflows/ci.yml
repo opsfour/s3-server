@@ -243,6 +243,17 @@ jobs:
       - name: Metadata backend parity and concurrency
         run: vendor/bin/phpunit tests/Functional/MetadataBackendIntegrationTest.php
 
+      - name: Object write intent leases on external backends
+        env:
+          S3_TEST_MYSQL_METADATA_DSN: "host=127.0.0.1;port=3306;dbname=s3audit_package;user=s3;password=s3audit"
+          S3_TEST_POSTGRES_METADATA_DSN: host=127.0.0.1 port=5432 dbname=s3audit_package user=s3 password=s3audit
+        # The million-row PostgreSQL cap gate requires its own empty database.
+        run: >-
+          vendor/bin/phpunit --fail-on-skipped
+          tests/Functional/MysqlObjectWriteIntentTest.php
+          tests/Functional/PostgresObjectWriteIntentTest.php
+          --filter '^(?!.*test_global_cap_serializes_different_owners)'
+
       - name: CRC64NVME metadata prior-schema migration
         env:
           S3_TEST_DESTRUCTIVE_METADATA_MIGRATIONS: "1"

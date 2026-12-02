@@ -138,6 +138,7 @@ final class ObjectLockChecksumMiddlewareTest extends TestCase
             'x-amz-sdk-checksum-algorithm' => 'SHA256',
             'x-amz-trailer' => 'X-Amz-Checksum-Sha256',
             'x-amz-content-sha256' => 'STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER',
+            'x-amz-decoded-content-length' => '7',
         ];
 
         $this->expectMissingChecksum(
@@ -158,6 +159,7 @@ final class ObjectLockChecksumMiddlewareTest extends TestCase
             'x-amz-sdk-checksum-algorithm' => 'SHA256',
             'x-amz-trailer' => 'x-amz-checksum-sha256',
             'x-amz-content-sha256' => 'STREAMING-AWS4-HMAC-SHA256-PAYLOAD-TRAILER',
+            'x-amz-decoded-content-length' => (string) strlen($body),
         ], $body);
         $request->setBody(new ReadableIterableStream((static function () use ($request, $body): iterable {
             yield $body;

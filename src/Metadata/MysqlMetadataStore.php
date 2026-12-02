@@ -1412,13 +1412,25 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
         return $this->transaction(function () use ($attemptId, $expectedLeaseUntil, $leaseSeconds): ?ObjectWriteIntent {
             $updated = $this->conn()->execute(<<<'SQL'
                 UPDATE s3_object_write_intents
-                SET lease_until = UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6)) + ?
+                SET lease_until = GREATEST(lease_until, UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6)) + ?)
                 WHERE attempt_id = ? AND state = 'active' AND lease_until = ?
                   AND lease_until > UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6))
-                  AND UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6)) + ? > lease_until
+                  AND UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6)) + ? >= lease_until
                 SQL, [$leaseSeconds, $attemptId, $expectedLeaseUntil, $leaseSeconds]);
 
-            return $updated->getRowCount() === 1 ? $this->getObjectWriteIntent($attemptId) : null;
+            if ($updated->getRowCount() === 1) {
+                return $this->getObjectWriteIntent($attemptId);
+            }
+
+            $row = $this->conn()->execute(<<<'SQL'
+                SELECT * FROM s3_object_write_intents
+                WHERE attempt_id = ? AND state = 'active' AND lease_until = ?
+                  AND lease_until > UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6))
+                  AND UNIX_TIMESTAMP(CURRENT_TIMESTAMP(6)) + ? >= lease_until
+                FOR UPDATE
+                SQL, [$attemptId, $expectedLeaseUntil, $leaseSeconds])->fetchRow();
+
+            return $row === null ? null : self::objectWriteIntentFromRow($row);
         });
     }
 

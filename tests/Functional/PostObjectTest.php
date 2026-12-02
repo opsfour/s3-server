@@ -486,12 +486,13 @@ final class PostObjectTest extends S3FunctionalTestCase
     public function test_browser_post_spool_budget_returns_retryable_error_and_recovers(): void
     {
         $previousBudget = getenv('S3_POST_SPOOL_BUDGET');
-        // One authenticated frame uses 32 bytes beyond the file payload.
-        putenv('S3_POST_SPOOL_BUDGET=35');
+        // The deprecated POST budget alias also bounds worker staging.
+        putenv('S3_POST_SPOOL_BUDGET=1048576');
         try {
             self::restartServer();
             $rejectedKey = 'spool-budget-rejected-' . bin2hex(random_bytes(4));
-            $rejected = $this->postV4($rejectedKey, 'upload.txt', 'abcd');
+            // The file fits the worker budget; authenticated multipart framing exceeds it.
+            $rejected = $this->postV4($rejectedKey, 'upload.txt', str_repeat('x', 1_048_575));
             self::assertSame(503, $rejected->getStatusCode());
             self::assertStringContainsString('<Code>SlowDown</Code>', (string) $rejected->getBody());
             self::assertSame([], self::$s3->listObjectsV2(['Bucket' => self::$bucket, 'Prefix' => $rejectedKey])['Contents'] ?? []);

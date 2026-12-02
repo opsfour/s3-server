@@ -307,10 +307,11 @@ An embedded `S3Server` with no metadata store refuses to start while the limit
 is positive; set `perClientRateLimit` to `0` only for an intentionally
 unlimited metadata-free embedding.
 
-Management requests under `/.admin/*` and `/.metrics` also fail closed when
-their rate-limit check fails. Downstream handler, backend, and rate-limit
-errors retain the management JSON or plain-text format, include
-`Cache-Control: no-store`, and do not expose backend details. The shared HTTP
+Management requests under `/.admin/*` fail closed when their rate-limit check
+fails. `/.metrics` bypasses client rate limiting, like `/.live` and `/.health`,
+so rate-limit database failures do not hide metrics. Downstream handler,
+backend, and rate-limit errors retain the management JSON or plain-text format,
+include `Cache-Control: no-store`, and do not expose backend details. The shared HTTP
 framing and header-contract check runs before management routing and still
 returns S3 XML for malformed transport requests. Reserved management paths
 return 404 for unknown subpaths or disabled admin APIs and 405 with `Allow`

@@ -63,6 +63,26 @@ final class AwsS3WriteAttemptPublisherTest extends TestCase
         self::assertNotNull($store->getObjectWriteIntent($planned->attemptId), 'The armed row belongs to the later caller/reconciler.');
     }
 
+    public function test_immediate_undispatched_heartbeats_do_not_reject_an_exact_live_reservation(): void
+    {
+        $store = $this->store();
+        $requests = [];
+        $publisher = new AwsS3WriteAttemptPublisher(
+            self::profile(),
+            $store,
+            $this->writer([], $requests, $store),
+        );
+        $reserved = $publisher->reserve(self::planned(), 'logical/key');
+
+        for ($i = 0; $i < 16; $i++) {
+            $renewed = $publisher->renewUndispatched($reserved);
+            self::assertGreaterThanOrEqual($reserved->leaseUntil, $renewed->leaseUntil);
+            $reserved = $renewed;
+        }
+
+        self::assertSame([], $requests);
+    }
+
     public function test_every_provider_outcome_retains_the_armed_intent_and_returns_only_closed_state(): void
     {
         foreach ([

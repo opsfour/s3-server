@@ -302,6 +302,25 @@ final class ObjectWriteIntentStoreTest extends TestCase
         self::assertNull($store->renewObjectWriteClaim($claim->attemptId, $claim->claimGeneration, $renewedClaim->leaseUntil, 180.0));
     }
 
+    public function test_immediate_undispatched_heartbeat_keeps_a_live_exact_lease(): void
+    {
+        $store = $this->store();
+        $reserved = $store->reserveObjectWriteIntent($this->intent('f', 'objects/f'), 60.0);
+
+        for ($i = 0; $i < 16; $i++) {
+            $renewed = $store->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 60.0);
+            self::assertNotNull($renewed);
+            self::assertGreaterThanOrEqual($reserved->leaseUntil, $renewed->leaseUntil);
+            $reserved = $renewed;
+        }
+
+        self::assertNull($store->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 1.0));
+        $extended = $store->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 120.0);
+        self::assertNotNull($extended);
+        self::assertGreaterThan($reserved->leaseUntil, $extended->leaseUntil);
+        self::assertNull($store->renewObjectWriteIntent($reserved->attemptId, $reserved->leaseUntil, 120.0));
+    }
+
     public function test_armed_writer_lease_refresh_uses_database_time_and_rejects_expired_or_mismatched_dispatch(): void
     {
         $store = $this->store();

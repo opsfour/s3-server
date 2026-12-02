@@ -23,6 +23,7 @@ use Psr\Log\NullLogger;
 use function Amp\async;
 use function Amp\ByteStream\buffer;
 use function Amp\delay;
+use function Amp\Future\awaitFirst;
 
 /** A backing S3 service can commit a received PUT after the client times out. */
 final class RemoteMultipartLateWriteFaultTest extends TestCase
@@ -31,6 +32,8 @@ final class RemoteMultipartLateWriteFaultTest extends TestCase
     {
         $temp = sys_get_temp_dir() . '/s3-late-write-' . bin2hex(random_bytes(6));
         mkdir($temp, 0o700, true);
+        $staging = $temp . '/staging';
+        mkdir($staging, 0o700);
         $databasePath = $temp . '/metadata.sqlite';
         $port = self::unusedPort();
         $origin = new DelayedMultipartPutOrigin();
@@ -59,7 +62,7 @@ final class RemoteMultipartLateWriteFaultTest extends TestCase
                     requestTimeoutSeconds: 1,
                     allowInsecureHttpForTests: true,
                 ),
-                $temp,
+                $staging,
                 1,
             );
             $path = $backend->planMultipartPartPath('bucket', $generation, $uploadId, 1, bin2hex(random_bytes(16)));
@@ -73,7 +76,7 @@ final class RemoteMultipartLateWriteFaultTest extends TestCase
                 new ReadableBuffer('ciphertext'),
                 $path,
             ));
-            $origin->waitForAcceptedPut();
+            $origin->waitForAcceptedPut($write);
             try {
                 $write->await(new \Amp\TimeoutCancellation(20));
                 self::fail('The backing PUT unexpectedly completed before the remote service replied.');
@@ -210,9 +213,11 @@ final class DelayedMultipartPutOrigin implements RequestHandler
         return new Response(200, ['Content-Length' => (string) strlen($body)], $request->getMethod() === 'HEAD' ? '' : $body);
     }
 
-    public function waitForAcceptedPut(): void
+    /** @param Future<\OpsFour\S3Server\Storage\StorageWriteResult> $write */
+    public function waitForAcceptedPut(Future $write): void
     {
-        $this->accepted->getFuture()->await(new \Amp\TimeoutCancellation(5));
+        awaitFirst([$this->accepted->getFuture(), $write], new \Amp\TimeoutCancellation(5));
+        TestCase::assertGreaterThanOrEqual(1, $this->acceptedPuts);
     }
 
     public function acceptedPutCount(): int

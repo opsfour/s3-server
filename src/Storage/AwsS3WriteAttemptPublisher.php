@@ -163,7 +163,7 @@ final readonly class AwsS3WriteAttemptPublisher
         if ($renewed === null
             || ! self::sameIdentity($reserved, $renewed)
             || $renewed->state !== 'active'
-            || $renewed->leaseUntil <= $reserved->leaseUntil
+            || $renewed->leaseUntil < $reserved->leaseUntil
             || $renewed->claimGeneration !== 0
             || $renewed->dispatchId !== null) {
             throw new AwsS3WriteAttemptArmException();

@@ -37,11 +37,10 @@ final class RateLimitFailureHttpTest extends S3FunctionalTestCase
         self::assertSame('{"status":"degraded"}', (string) $readiness->getBody());
 
         $metrics = $http->get('/.metrics');
-        self::assertSame(503, $metrics->getStatusCode());
+        self::assertSame(200, $metrics->getStatusCode());
         self::assertSame('no-store', $metrics->getHeaderLine('cache-control'));
         self::assertStringStartsWith('text/plain', $metrics->getHeaderLine('content-type'));
-        self::assertSame('1', $metrics->getHeaderLine('retry-after'));
-        self::assertSame('Service Unavailable', (string) $metrics->getBody());
+        self::assertStringContainsString('s3_server_', (string) $metrics->getBody());
 
         try {
             self::$s3->listBuckets();

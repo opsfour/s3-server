@@ -505,14 +505,13 @@ final class StorageTierRegistryTest extends TestCase
                     'GLACIER' => [
                         'driver' => 'flysystem',
                         'filesystem_factory' => new LocalFlysystemFilesystemFactory($root . '/cold'),
-                        'worker_pool_size' => 1,
-                        'temp_budget_bytes' => 0,
+                        'worker_pool_size' => -1,
                     ],
                 ],
             ]);
             self::fail('The second tier must fail after the distinct first worker backend was constructed.');
         } catch (\InvalidArgumentException $error) {
-            self::assertStringContainsString('temp_budget_bytes must be a positive decimal integer', $error->getMessage());
+            self::assertStringContainsString('worker_pool_size must be a decimal integer >= 0', $error->getMessage());
         }
 
         $registry = StorageBackendFactory::createTierRegistry([
