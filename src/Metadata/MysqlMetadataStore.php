@@ -4514,7 +4514,7 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
             && str_contains($message, 'mysql error (1060):')
             && str_contains($message, 'duplicate column name')
         ) || (
-            (preg_match('/^ALTER TABLE [a-z0-9_]+ ADD INDEX /i', $normalizedSql) === 1
+            (preg_match('/^ALTER TABLE [a-z0-9_]+ ADD (?:UNIQUE )?(?:INDEX|KEY) /i', $normalizedSql) === 1
                 || preg_match('/^CREATE (?:UNIQUE )?INDEX /i', $normalizedSql) === 1)
             && str_contains($message, 'mysql error (1061):')
             && str_contains($message, 'duplicate key name')
