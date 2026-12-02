@@ -73,6 +73,7 @@ abstract class S3FunctionalTestCase extends TestCase
     protected static function makeClient(
         ?int $timeout = null,
         string $requestChecksumCalculation = 'when_supported',
+        string $responseChecksumValidation = 'when_supported',
     ): S3Client {
         return new S3Client([
             'version' => 'latest',
@@ -80,6 +81,7 @@ abstract class S3FunctionalTestCase extends TestCase
             'endpoint' => sprintf('http://%s:%d', self::$host, self::$port),
             'use_path_style_endpoint' => true,
             'request_checksum_calculation' => $requestChecksumCalculation,
+            'response_checksum_validation' => $responseChecksumValidation,
             // A local functional failure must expose the first transport or
             // protocol error; SDK retries previously hid malformed responses
             // until a repeated successful DeleteBucket returned 404.

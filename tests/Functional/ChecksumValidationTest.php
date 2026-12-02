@@ -418,12 +418,15 @@ final class ChecksumValidationTest extends S3FunctionalTestCase
         self::assertSame('FULL_OBJECT', $put['ChecksumType'] ?? null);
 
         try {
+            // Newer SDKs opt into response checksums by default. This client
+            // leaves the mode under the command's explicit control.
+            $client = self::makeClient(responseChecksumValidation: 'when_required');
             foreach (['getObject', 'headObject'] as $operation) {
-                $plain = self::$s3->{$operation}(['Bucket' => self::$bucket, 'Key' => $key]);
+                $plain = $client->{$operation}(['Bucket' => self::$bucket, 'Key' => $key]);
                 self::assertArrayNotHasKey('ChecksumCRC32', $plain, $operation);
                 self::assertArrayNotHasKey('ChecksumType', $plain, $operation);
 
-                $enabled = self::$s3->{$operation}([
+                $enabled = $client->{$operation}([
                     'Bucket' => self::$bucket,
                     'Key' => $key,
                     'ChecksumMode' => 'ENABLED',
@@ -431,7 +434,7 @@ final class ChecksumValidationTest extends S3FunctionalTestCase
                 self::assertSame($checksum, $enabled['ChecksumCRC32'] ?? null, $operation);
                 self::assertSame('FULL_OBJECT', $enabled['ChecksumType'] ?? null, $operation);
 
-                $range = self::$s3->{$operation}([
+                $range = $client->{$operation}([
                     'Bucket' => self::$bucket,
                     'Key' => $key,
                     'ChecksumMode' => 'ENABLED',
@@ -441,12 +444,12 @@ final class ChecksumValidationTest extends S3FunctionalTestCase
                 self::assertArrayNotHasKey('ChecksumType', $range, $operation . ' range');
 
                 try {
-                    $command = self::$s3->getCommand($operation, [
+                    $command = $client->getCommand($operation, [
                         'Bucket' => self::$bucket,
                         'Key' => $key,
                         'ChecksumMode' => 'DISABLED',
                     ]);
-                    self::$s3->execute($command);
+                    $client->execute($command);
                     self::fail($operation . ' accepted unsupported checksum mode.');
                 } catch (\Aws\S3\Exception\S3Exception $error) {
                     self::assertSame(400, $error->getStatusCode());
