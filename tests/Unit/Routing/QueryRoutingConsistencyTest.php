@@ -215,6 +215,18 @@ final class QueryRoutingConsistencyTest extends TestCase
         (new S3Router(new HandlerRegistry()))->handleRequest($request);
     }
 
+    public function test_get_part_selector_does_not_reach_list_parts_dispatch(): void
+    {
+        $request = $this->request(
+            'GET',
+            'http://127.0.0.1/bucket-a/key?part&partNumber=1&uploadId=upload',
+            ['bucket' => 'bucket-a', 'key' => 'key'],
+        );
+
+        $this->expectException(NotImplementedException::class);
+        (new S3Router(new HandlerRegistry()))->handleRequest($request);
+    }
+
     /**
      * @param non-empty-string $method
      * @param array<string, string> $routeArgs

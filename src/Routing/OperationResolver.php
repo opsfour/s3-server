@@ -57,6 +57,7 @@ final class OperationResolver
         'abac',
         'accelerate',
         'analytics',
+        'default-storage-class',
         'intelligent-tiering',
         'inventory',
         'metadataAnnotationTable',
@@ -137,6 +138,7 @@ final class OperationResolver
     private const array UNSUPPORTED_OBJECT_SUBRESOURCES = [
         'annotation',
         'encryption',
+        'part',
         'renameObject',
         'torrent',
     ];

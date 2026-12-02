@@ -546,6 +546,9 @@ control-plane features remain outside this server's compatibility target,
 including S3 Express sessions, metadata tables, object annotations and
 annotation tables, Object Lambda, replication, inventory/analytics
 configuration, request-payer configuration, and Torrent.
+Bucket default storage-class configuration and `GetPart` retrieval of an
+individual multipart part are also unsupported and fail before a bucket or
+object handler is selected.
 
 ## Error Responses
 

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'sdk_version' => '3.389.0',
+    'sdk_version' => '3.411.0',
 
     /*
      * Operations this package intends to support as local S3-compatible
@@ -106,6 +106,7 @@ return [
         'getBucketAbac',
         'getBucketAccelerateConfiguration',
         'getBucketAnalyticsConfiguration',
+        'getBucketDefaultStorageClass',
         'getBucketIntelligentTieringConfiguration',
         'getBucketInventoryConfiguration',
         'getBucketMetadataConfiguration',
@@ -115,6 +116,7 @@ return [
         'getBucketRequestPayment',
         'getObjectAnnotation',
         'getObjectTorrent',
+        'getPart',
         'listBucketAnalyticsConfigurations',
         'listBucketIntelligentTieringConfigurations',
         'listBucketInventoryConfigurations',
@@ -124,6 +126,7 @@ return [
         'putBucketAbac',
         'putBucketAccelerateConfiguration',
         'putBucketAnalyticsConfiguration',
+        'putBucketDefaultStorageClass',
         'putBucketIntelligentTieringConfiguration',
         'putBucketInventoryConfiguration',
         'putBucketMetricsConfiguration',

@@ -482,10 +482,13 @@ final class OperationResolverTest extends TestCase
     {
         yield 'delete replication must not delete bucket' => ['DELETE', 'bucket', ['replication' => '']];
         yield 'put analytics must not create bucket' => ['PUT', 'bucket', ['analytics' => '']];
+        yield 'get default storage class must not list bucket' => ['GET', 'bucket', ['default-storage-class' => '']];
+        yield 'put default storage class must not create bucket' => ['PUT', 'bucket', ['default-storage-class' => '']];
         yield 'metadata table must not become form upload' => ['POST', 'bucket', ['metadataTable' => '']];
         yield 'torrent must not return object body' => ['GET', 'object', ['torrent' => '']];
         yield 'object encryption must not overwrite object' => ['PUT', 'object', ['encryption' => '']];
         yield 'annotation must not delete object' => ['DELETE', 'object', ['annotation' => '']];
+        yield 'get part must not list upload parts or return object body' => ['GET', 'object', ['part' => '', 'partNumber' => '1', 'uploadId' => 'upload']];
         yield 'rename must not overwrite object' => ['PUT', 'object', ['renameObject' => '']];
         yield 'bucket torrent must not delete bucket' => ['DELETE', 'bucket', ['torrent' => '']];
         yield 'object replication must not delete object' => ['DELETE', 'object', ['replication' => '']];
