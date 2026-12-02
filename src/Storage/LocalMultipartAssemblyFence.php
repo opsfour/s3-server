@@ -196,7 +196,7 @@ final readonly class LocalMultipartAssemblyFence
                 $writtenInode['ino'],
             );
             if ($reservation !== null) {
-                if (! ($this->tempBudget?->cleanup($reservation) ?? false)
+                if (! $this->tempBudget->cleanup($reservation)
                     || ! $this->io->syncDirectory(dirname($tempPath))) {
                     throw new \RuntimeException('Could not durably remove multipart assembly inode.');
                 }

@@ -78,7 +78,8 @@ final class ParallelAwsS3ReadExecutorTest extends TestCase
             self::fail('The stalled first byte did not time out.');
         } catch (SlowDownException) {
         }
-        self::assertSame(1, $this->active($executor));
+        $activeAfterTimeout = $this->active($executor);
+        self::assertSame(1, $activeAfterTimeout);
 
         try {
             $this->openCommitted($executor);

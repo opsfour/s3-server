@@ -385,19 +385,19 @@ final class UploadPartCopyHandler implements RequestHandler, \OpsFour\S3Server\S
                 $decode = function () use ($srcSseAlgo, $sourceCustomerKey, $ciphertext, $srcObject, $offset, $length): string {
                     if ($srcSseAlgo === 'SSE-C') {
                         \assert($sourceCustomerKey !== null);
-                        $plaintext = $this->encryption?->decryptSseC(
+                        $plaintext = $this->encryption->decryptSseC(
                             $ciphertext,
                             $sourceCustomerKey,
                             $srcObject->userMetadata['__sse-iv'],
                             $srcObject->userMetadata['__sse-tag'],
-                        ) ?? throw new \LogicException('Copy source encryption service disappeared.');
+                        );
                     } else {
-                        $plaintext = $this->encryption?->decryptSseS3(
+                        $plaintext = $this->encryption->decryptSseS3(
                             $ciphertext,
                             $srcObject->userMetadata['__sse-key'],
                             $srcObject->userMetadata['__sse-iv'],
                             $srcObject->userMetadata['__sse-tag'],
-                        ) ?? throw new \LogicException('Copy source encryption service disappeared.');
+                        );
                     }
                     if (strlen($plaintext) !== $srcObject->size) {
                         throw new \OpsFour\S3Server\Exception\InternalErrorException(
@@ -1052,7 +1052,7 @@ final class UploadPartCopyHandler implements RequestHandler, \OpsFour\S3Server\S
 
         return $reservation === null
             ? $stream
-            : ($this->awsObjectWriter?->renewingStream($reservation, $stream) ?? $stream);
+            : $this->awsObjectWriter->renewingStream($reservation, $stream);
     }
 
     private function startWriteIntent(

@@ -191,12 +191,12 @@ final class TierTransitionExecutor
                     },
                 );
                 if ($awsReservation !== null) {
-                    [$writeResult, $dispatchToken] = $awsTargetWriter?->publishReserved(
+                    [$writeResult, $dispatchToken] = $awsTargetWriter->publishReserved(
                         $awsReservation,
                         $object,
                         $sourceStream,
                         $object->size,
-                    ) ?? throw new \LogicException('AWS background writer disappeared.');
+                    );
                 } elseif ($this->localFencedWriter !== null && $this->localFencedWriter->isFilesystemTarget($targetBackend)) {
                     $fencedTarget = true;
                     $targetBucket = $this->metadata->getBucket($object->bucket);

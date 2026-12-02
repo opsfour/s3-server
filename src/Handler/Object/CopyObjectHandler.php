@@ -309,8 +309,7 @@ final class CopyObjectHandler implements RequestHandler, \OpsFour\S3Server\Stora
                 ? strlen($expectedPhysicalPayload)
                 : $source->size;
             if ($awsReserved !== null) {
-                $awsStage = $this->awsObjectWriter?->stage($awsReserved, $body, $knownPhysicalSize, $stageCapacity)
-                    ?? throw new \LogicException('AWS copy writer disappeared.');
+                $awsStage = $this->awsObjectWriter->stage($awsReserved, $body, $knownPhysicalSize, $stageCapacity);
                 if ($streamingChecksums !== null) {
                     $plaintextChecksums = $streamingChecksums->finalize();
                 }
@@ -473,8 +472,7 @@ final class CopyObjectHandler implements RequestHandler, \OpsFour\S3Server\Stora
             : ($this->awsObjectWriter?->transform($reservation, $acquire)
                 ?? throw new \LogicException('AWS copy writer disappeared.'));
         if ($reservation !== null) {
-            return $this->awsObjectWriter?->renewingStream($reservation, $stream)
-                ?? throw new \LogicException('AWS copy writer disappeared.');
+            return $this->awsObjectWriter->renewingStream($reservation, $stream);
         }
 
         return $stream;

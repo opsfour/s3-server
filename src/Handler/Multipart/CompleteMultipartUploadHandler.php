@@ -1308,8 +1308,7 @@ final class CompleteMultipartUploadHandler implements RequestHandler, \OpsFour\S
                     if ($customerKey === null) {
                         throw new InternalErrorException('Multipart customer key is unavailable.');
                     }
-                    $encrypted = $this->encryption?->encryptSseC($plaintext, $customerKey)
-                        ?? throw new InternalErrorException('Multipart encryption service is unavailable.');
+                    $encrypted = $this->encryption->encryptSseC($plaintext, $customerKey);
                     $customerKeyMd5 = $request->getHeader('x-amz-server-side-encryption-customer-key-MD5')
                         ?? throw new InternalErrorException('Multipart customer key digest is unavailable.');
                     $metadata = [
@@ -1319,8 +1318,7 @@ final class CompleteMultipartUploadHandler implements RequestHandler, \OpsFour\S
                         'sse-customer-key-md5' => $customerKeyMd5,
                     ];
                 } elseif ($mode === EncryptionRequestResolver::SSE_S3) {
-                    $encrypted = $this->encryption?->encryptSseS3($plaintext)
-                        ?? throw new InternalErrorException('Multipart encryption service is unavailable.');
+                    $encrypted = $this->encryption->encryptSseS3($plaintext);
                     $metadata = [
                         'sse-algorithm' => 'AES256',
                         'sse-key' => $encrypted['encryptedDataKey'],

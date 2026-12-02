@@ -185,12 +185,12 @@ final class RestoreExecutor
                     },
                 );
                 if ($awsReservation !== null) {
-                    [$write, $dispatchToken] = $awsTargetWriter?->publishReserved(
+                    [$write, $dispatchToken] = $awsTargetWriter->publishReserved(
                         $awsReservation,
                         $object,
                         $sourceStream,
                         $object->size,
-                    ) ?? throw new \LogicException('AWS background writer disappeared.');
+                    );
                 } elseif ($this->localFencedWriter !== null && $this->localFencedWriter->isFilesystemTarget($targetBackend)) {
                     $fencedTarget = true;
                     [$write, $dispatchToken] = $this->localFencedWriter->publish(

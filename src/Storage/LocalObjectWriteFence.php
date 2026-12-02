@@ -171,7 +171,7 @@ final readonly class LocalObjectWriteFence
             $this->syncDirectoryChain($targetDirectory);
 
             $removed = $reservation !== null
-                ? ($this->tempBudget?->cleanup($reservation) ?? false)
+                ? $this->cleanupReservedTemp($reservation)
                 : @unlink($tempPath);
             if (! $removed) {
                 throw new \RuntimeException('Failed to remove local object staging link.');
@@ -348,5 +348,10 @@ final readonly class LocalObjectWriteFence
         } finally {
             fclose($file);
         }
+    }
+
+    private function cleanupReservedTemp(StorageTempReservation $reservation): bool
+    {
+        return $this->tempBudget?->cleanup($reservation) ?? false;
     }
 }

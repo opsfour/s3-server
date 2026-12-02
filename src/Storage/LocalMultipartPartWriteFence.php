@@ -184,7 +184,7 @@ final readonly class LocalMultipartPartWriteFence
                 $writtenInode['ino'],
             );
             if ($reservation !== null) {
-                if (! ($this->tempBudget?->cleanup($reservation) ?? false)
+                if (! $this->cleanupReservedTemp($reservation)
                     || ! $this->io->syncDirectory(dirname($tempPath))) {
                     throw new \RuntimeException('Could not durably remove multipart staging inode.');
                 }
@@ -248,5 +248,10 @@ final readonly class LocalMultipartPartWriteFence
             }
         }
         $this->durability->ensureDirectory($path);
+    }
+
+    private function cleanupReservedTemp(StorageTempReservation $reservation): bool
+    {
+        return $this->tempBudget?->cleanup($reservation) ?? false;
     }
 }

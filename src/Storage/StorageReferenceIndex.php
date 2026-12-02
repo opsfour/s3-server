@@ -263,9 +263,6 @@ final class StorageReferenceIndex
         } catch (\Throwable) {
             throw new \RuntimeException('Storage inventory candidate index read failed.');
         }
-        if (! is_array($rows)) {
-            throw new \RuntimeException('Storage inventory candidate index read failed.');
-        }
         $hasMore = count($rows) > $limit;
         if ($hasMore) {
             array_pop($rows);

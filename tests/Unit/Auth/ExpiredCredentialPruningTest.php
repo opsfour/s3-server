@@ -256,7 +256,7 @@ final class ExpiredCredentialPruningTest extends TestCase
             self::fail('Invalid persisted identity metadata was accepted.');
         } catch (\InvalidArgumentException) {
         }
-        self::assertSame($expired, $provider->getCredential($expired->accessKeyId));
+        self::assertThat($provider->getCredential($expired->accessKeyId), self::identicalTo($expired));
 
         $failing = new class implements AtomicCredentialCreator, AtomicCredentialDeleter, AtomicExpiredCredentialPruner, CredentialProvider {
             public bool $createCalled = false;
