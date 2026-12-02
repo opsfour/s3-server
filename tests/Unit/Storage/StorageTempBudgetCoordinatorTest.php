@@ -1011,16 +1011,20 @@ final class StorageTempBudgetCoordinatorTest extends TestCase
         $coordinator->reserve($reservation, 4);
         self::assertSame(4, file_put_contents($path, 'old!'));
         $reservation->close();
-        self::assertTrue(unlink($path));
-        self::assertSame(11, file_put_contents($path, 'replacement'));
+        $replacementPath = $tempDir . '/replacement';
 
         try {
+            // Allocate the replacement before unlinking so Linux cannot reuse the original inode.
+            self::assertSame(11, file_put_contents($replacementPath, 'replacement'));
+            self::assertTrue(unlink($path));
+            self::assertTrue(rename($replacementPath, $path));
             $snapshot = $coordinator->snapshot();
             self::assertSame('replacement', file_get_contents($path));
             self::assertGreaterThanOrEqual(1, $snapshot->unsafeEntries);
             self::assertFalse($snapshot->mutationReady());
             self::assertSame(4, $snapshot->reservedBytes);
         } finally {
+            @unlink($replacementPath);
             @unlink($path);
             $coordinator->snapshot();
             $coordinator->close();

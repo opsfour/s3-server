@@ -421,7 +421,8 @@ final class StorageTempBudgetCoordinator
 
     /**
      * Remove only the inode captured by this reservation, then release it.
-     * A replacement is never deleted; its retained lease keeps readiness closed.
+     * A file with a different device, inode, or owner is retained with its
+     * lease, keeping readiness closed.
      */
     public function cleanup(StorageTempReservation $reservation): bool
     {

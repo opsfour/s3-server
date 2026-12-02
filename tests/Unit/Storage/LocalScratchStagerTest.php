@@ -51,14 +51,18 @@ final class LocalScratchStagerTest extends TestCase
             tempBudget: $coordinator,
         );
         $stage = $stager->stage(str_repeat('a', 32), new ReadableBuffer('payload'));
+        $replacementPath = $this->scratch . '/replacement-stage';
 
         try {
+            // Allocate the replacement before unlinking so Linux cannot reuse the original inode.
+            self::assertSame(11, file_put_contents($replacementPath, 'replacement'));
             self::assertTrue(unlink($stage->path));
-            self::assertSame(11, file_put_contents($stage->path, 'replacement'));
+            self::assertTrue(rename($replacementPath, $stage->path));
             $stager->cleanup($stage);
             self::assertSame('replacement', file_get_contents($stage->path));
             self::assertFalse($coordinator->snapshot()->mutationReady());
         } finally {
+            @unlink($replacementPath);
             @unlink($stage->path);
             $coordinator->snapshot();
             $stager->shutdown();
