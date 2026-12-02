@@ -34,8 +34,15 @@ final class AwsS3ObjectWriteIntentCollectorTest extends TestCase
 {
     private string $databasePath;
 
+    /** @var array<string, string|false> */
+    private array $oldAwsCredentials = [];
+
     protected function setUp(): void
     {
+        foreach (['AWS_ACCESS_KEY_ID' => 'test', 'AWS_SECRET_ACCESS_KEY' => 'test'] as $name => $value) {
+            $this->oldAwsCredentials[$name] = getenv($name);
+            putenv($name . '=' . $value);
+        }
         $path = tempnam(sys_get_temp_dir(), 's3-aws-intent-');
         self::assertIsString($path);
         $this->databasePath = $path;
@@ -43,6 +50,9 @@ final class AwsS3ObjectWriteIntentCollectorTest extends TestCase
 
     protected function tearDown(): void
     {
+        foreach ($this->oldAwsCredentials as $name => $value) {
+            putenv($value === false ? $name : $name . '=' . $value);
+        }
         @unlink($this->databasePath);
         @unlink($this->databasePath . '-wal');
         @unlink($this->databasePath . '-shm');

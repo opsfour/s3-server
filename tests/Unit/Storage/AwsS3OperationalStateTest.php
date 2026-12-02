@@ -41,6 +41,24 @@ use Psr\Http\Message\RequestInterface;
 
 final class AwsS3OperationalStateTest extends TestCase
 {
+    /** @var array<string, string|false> */
+    private array $oldAwsCredentials = [];
+
+    protected function setUp(): void
+    {
+        foreach (['AWS_ACCESS_KEY_ID' => 'test', 'AWS_SECRET_ACCESS_KEY' => 'test'] as $name => $value) {
+            $this->oldAwsCredentials[$name] = getenv($name);
+            putenv($name . '=' . $value);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->oldAwsCredentials as $name => $value) {
+            putenv($value === false ? $name : $name . '=' . $value);
+        }
+    }
+
     public function test_cluster_identity_remains_closed_without_authoritative_production_qualification(): void
     {
         [$binding] = self::binding(self::healthyResponses());

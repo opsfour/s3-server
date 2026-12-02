@@ -244,12 +244,17 @@ final class AwsS3PayloadReadTaskTest extends TestCase
     {
         $mock = new MockHandler([$response]);
         $handler = new GuzzleHandler(new Client(['handler' => HandlerStack::create($mock)]));
-        return (new AwsS3ProviderValidator(
+        $configuration = (new AwsS3ProviderValidator(
             static function (RequestInterface $request, array $options) use ($handler, &$requests): PromiseInterface {
                 $requests[] = $request;
                 return $handler($request, $options);
             },
-        ))->createClient($this->profile);
+        ))->clientConfiguration($this->profile);
+        // The provider configuration intentionally uses the ambient credential
+        // chain. Give this mock-only client a deterministic signing identity.
+        $configuration['credentials'] = ['key' => 'test-key', 'secret' => 'test-secret'];
+
+        return new S3Client($configuration);
     }
 
     /**
