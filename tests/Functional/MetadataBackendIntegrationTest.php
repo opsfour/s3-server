@@ -1051,9 +1051,16 @@ final class MetadataBackendIntegrationTest extends TestCase
             self::assertSame($garbagePath, $garbage[0]['storage_path']);
             self::assertSame(2, $garbage[0]['attempts']);
             $generation = $garbage[0]['lease_generation'] ?? null;
-            self::assertSame(2, $generation);
+            // PostgreSQL v47 invalidates the old processing claim before the
+            // dequeue itself advances the generation; MySQL has no v47 claim
+            // invalidation migration.
+            $expectedGeneration = $driver === 'postgres' ? 3 : 2;
+            self::assertSame($expectedGeneration, $generation);
             self::assertFalse($migrated->completeStorageGarbageLease($garbage[0]['id'], $garbage[0]['lease_expires_at'], 1));
-            self::assertTrue($migrated->completeStorageGarbageLease($garbage[0]['id'], $garbage[0]['lease_expires_at'], 2));
+            if ($driver === 'postgres') {
+                self::assertFalse($migrated->completeStorageGarbageLease($garbage[0]['id'], $garbage[0]['lease_expires_at'], 2));
+            }
+            self::assertTrue($migrated->completeStorageGarbageLease($garbage[0]['id'], $garbage[0]['lease_expires_at'], $expectedGeneration));
         } finally {
             $pool->execute($driver === 'postgres'
                 ? 'DELETE FROM s3_multipart_write_intents WHERE bucket = $1'
