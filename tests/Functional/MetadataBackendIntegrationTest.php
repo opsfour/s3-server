@@ -4338,8 +4338,6 @@ final class MetadataBackendIntegrationTest extends TestCase
             $migrated = MetadataStoreFactory::create('mysql', ['dsn' => $dsn]);
             self::assertSame(1, $migrated->getObjectMetadata($bucket, 'Case')?->size);
             self::assertNull($migrated->getObjectMetadata($bucket, 'case'));
-            $migrated->putObjectMetadata($bucket, 'case', $ownerId, 2, '"new"', 'text/plain', 'new-path');
-            self::assertSame(2 + $scaleCount, $migrated->getBucketStorageStats($bucket)['objectCount']);
             if ($scaleCount > 0) {
                 self::assertSame(1, $migrated->getObjectMetadata($bucket, sprintf('scale-%08d', $scaleCount - 1))?->size);
                 self::assertSame(
@@ -4351,12 +4349,29 @@ final class MetadataBackendIntegrationTest extends TestCase
             // A previously interrupted DDL run may leave v16 objects in place
             // while the schema-version row still says 15.
             $pool->execute('DELETE FROM s3_schema_version WHERE version >= 16');
+            $pool->execute('ALTER TABLE s3_objects DROP INDEX uk_s3_objects_exact');
+            $pool->execute('ALTER TABLE s3_objects ADD INDEX uk_s3_objects_exact (bucket, key_identity, version_id)');
+            try {
+                try {
+                    MetadataStoreFactory::create('mysql', ['dsn' => $dsn]);
+                    self::fail('A non-unique replacement for the object-key index was accepted.');
+                } catch (\Amp\Sql\SqlQueryError $error) {
+                    self::assertStringContainsString('Duplicate key name', $error->getMessage());
+                    $version = $pool->execute('SELECT MAX(version) AS version FROM s3_schema_version')->fetchRow();
+                    self::assertSame(15, (int) ($version['version'] ?? 0));
+                }
+            } finally {
+                $pool->execute('ALTER TABLE s3_objects DROP INDEX uk_s3_objects_exact');
+                $pool->execute('ALTER TABLE s3_objects ADD UNIQUE KEY uk_s3_objects_exact (bucket, key_identity, version_id)');
+            }
             $retried = MetadataStoreFactory::create('mysql', ['dsn' => $dsn]);
             self::assertSame(1, $retried->getObjectMetadata($bucket, 'Case')?->size);
-            self::assertSame(2, $retried->getObjectMetadata($bucket, 'case')?->size);
+            self::assertNull($retried->getObjectMetadata($bucket, 'case'));
             $row = $pool->execute('SELECT MAX(version) AS version FROM s3_schema_version')->fetchRow();
             self::assertNotNull($row);
             self::assertSame(MysqlSchema::VERSION, (int) $row['version']);
+            $retried->putObjectMetadata($bucket, 'case', $ownerId, 2, '"new"', 'text/plain', 'new-path');
+            self::assertSame(2, $retried->getObjectMetadata($bucket, 'case')?->size);
             self::assertSame(2 + $scaleCount, $retried->getBucketStorageStats($bucket)['objectCount']);
         } finally {
             MetadataStoreFactory::create('mysql', ['dsn' => $dsn]);

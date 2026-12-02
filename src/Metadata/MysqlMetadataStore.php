@@ -190,7 +190,7 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
                 try {
                     $this->pool->query($sql);
                 } catch (\Throwable $e) {
-                    if (! self::isIgnorableSchemaMigrationError($sql, $e)) {
+                    if (! $this->isIgnorableSchemaMigrationError($sql, $e)) {
                         throw $e;
                     }
                 }
@@ -4504,7 +4504,7 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
         $this->objectPartLayoutPublicationIds[$fiber] = $publicationIds;
     }
 
-    private static function isIgnorableSchemaMigrationError(string $sql, \Throwable $error): bool
+    private function isIgnorableSchemaMigrationError(string $sql, \Throwable $error): bool
     {
         $message = strtolower($error->getMessage());
         $normalizedSql = preg_replace('/\s+/', ' ', trim($sql)) ?? trim($sql);
@@ -4513,12 +4513,9 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
             preg_match('/^ALTER TABLE [a-z0-9_]+ ADD COLUMN /i', $normalizedSql) === 1
             && str_contains($message, 'mysql error (1060):')
             && str_contains($message, 'duplicate column name')
-        ) || (
-            (preg_match('/^ALTER TABLE [a-z0-9_]+ ADD (?:UNIQUE )?(?:INDEX|KEY) /i', $normalizedSql) === 1
-                || preg_match('/^CREATE (?:UNIQUE )?INDEX /i', $normalizedSql) === 1)
-            && str_contains($message, 'mysql error (1061):')
+        ) || (str_contains($message, 'mysql error (1061):')
             && str_contains($message, 'duplicate key name')
-        )
+            && $this->existingIndexMatchesMigration($normalizedSql))
             || (
                 str_contains($sql, 'ADD CONSTRAINT chk_s3_encryption_configs_supported')
                 && str_contains($message, 'mysql error (3822):')
@@ -4545,6 +4542,55 @@ final class MysqlMetadataStore implements MetadataStore, Crc64NvmeObjectMetadata
                     || (str_contains($message, 'mysql error (3821):')
                         && str_contains($message, "check constraint 'chk_s3_write_intent_capacity' is not found")))
             );
+    }
+
+    private function existingIndexMatchesMigration(string $sql): bool
+    {
+        if (preg_match('/^ALTER TABLE ([a-z0-9_]+) ADD (UNIQUE )?(?:INDEX|KEY) ([a-z0-9_]+)\s*\((.+)\)$/i', $sql, $match) === 1) {
+            $table = $match[1];
+            $index = $match[3];
+            $columns = $match[4];
+            $unique = $match[2] !== '';
+        } elseif (preg_match('/^CREATE (UNIQUE )?INDEX ([a-z0-9_]+) ON ([a-z0-9_]+)\s*\((.+)\)$/i', $sql, $match) === 1) {
+            $table = $match[3];
+            $index = $match[2];
+            $columns = $match[4];
+            $unique = $match[1] !== '';
+        } else {
+            return false;
+        }
+
+        $expected = [];
+        foreach (explode(',', $columns) as $column) {
+            if (preg_match('/^\s*([a-z0-9_]+)(?:\((\d+)\))?\s*$/i', $column, $columnMatch) !== 1) {
+                return false;
+            }
+            $expected[] = [
+                'column' => strtolower($columnMatch[1]),
+                'prefix' => isset($columnMatch[2]) ? (int) $columnMatch[2] : null,
+                'non_unique' => $unique ? 0 : 1,
+                'type' => 'BTREE',
+                'visible' => 'YES',
+            ];
+        }
+
+        $actual = [];
+        $result = $this->pool->execute(
+            'SELECT COLUMN_NAME, SUB_PART, NON_UNIQUE, INDEX_TYPE, IS_VISIBLE FROM information_schema.statistics
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? ORDER BY SEQ_IN_INDEX',
+            [$table, $index],
+        );
+        while (($row = $result->fetchRow()) !== null) {
+            $actual[] = [
+                'column' => strtolower((string) ($row['COLUMN_NAME'] ?? '')),
+                'prefix' => isset($row['SUB_PART']) ? (int) $row['SUB_PART'] : null,
+                'non_unique' => (int) ($row['NON_UNIQUE'] ?? -1),
+                'type' => strtoupper((string) ($row['INDEX_TYPE'] ?? '')),
+                'visible' => strtoupper((string) ($row['IS_VISIBLE'] ?? '')),
+            ];
+        }
+
+        return $actual === $expected;
     }
 
     /** @param array<string, int|float|string|null> $row */
