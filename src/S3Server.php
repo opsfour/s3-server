@@ -6,7 +6,6 @@ namespace OpsFour\S3Server;
 
 use Amp\DeferredCancellation;
 use Amp\Future;
-use Amp\Http\Server\DefaultErrorHandler;
 use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
 use Amp\Http\Server\Middleware;
 use Amp\Http\Server\RequestHandler;
@@ -24,6 +23,7 @@ use OpsFour\S3Server\Contracts\AuthenticationMiddleware;
 use OpsFour\S3Server\Handler\HandlerRegistrar;
 use OpsFour\S3Server\Encryption\EncryptionServiceInterface;
 use OpsFour\S3Server\Handler\HealthCheckHandler;
+use OpsFour\S3Server\Http\S3TransportErrorHandler;
 use OpsFour\S3Server\Handler\MetricsHandler;
 use OpsFour\S3Server\Lifecycle\LifecycleExecutor;
 use OpsFour\S3Server\Lifecycle\LifecycleRunner;
@@ -588,7 +588,7 @@ final class S3Server
                 // 4. Wire Amp Router for reserved management paths. All other
                 // paths use the S3 fallback so arbitrary HTTP methods reach the
                 // S3 operation resolver instead of Amp's generic 405 response.
-                $errorHandler = new DefaultErrorHandler();
+                $errorHandler = new S3TransportErrorHandler();
                 $router = new Router($this->server, $this->logger, $errorHandler);
 
                 // Probe endpoints bypass client rate limits so aggressive probes or a
