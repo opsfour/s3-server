@@ -55,8 +55,20 @@ generic reverse proxy that preserves the signed `Host` header. These separate
 gates do not broaden the qualified storage topology, and the release does not
 claim sudden host power-loss durability.
 
+## Unreleased `develop` readiness
+
+The v2.0.0 qualification belongs to its tagged commit. A later `develop`
+commit needs its own passing universal CI and applicable release gates before
+it can become a release candidate. Current source coverage for the explicit
+AWS S3 provider and cluster paths does not qualify those deployment profiles.
+Required CI covers those paths even when the advertised production target is
+the local filesystem profile.
+
 ## Now
 
+- Restore green quality, metadata-backend, and lowest/highest dependency CI
+  for one exact `develop` commit, including the locked dependency audit and
+  complete test suite at its configured memory limit.
 - Maintain the qualified target and close correctness, security, and recovery
   defects in its documented S3 surface.
 - Keep unsupported AWS operations explicit and fail closed.
@@ -71,6 +83,8 @@ These profiles may be qualified after the initial target is stable. Each needs
 its own evidence and only then becomes an advertised production profile:
 
 - multiple API processes on one host;
+- the explicit AWS S3 storage provider with PostgreSQL metadata, after its
+  bounded real-provider pre-qualification and release gates;
 - a specific remote object-storage provider through Flysystem;
 - a specific shared filesystem and mount configuration;
 - multiple hosts with shared metadata and qualified shared object storage;

@@ -18,6 +18,15 @@ These gates apply to every production release:
   ```
 
 - [ ] Test the lowest and highest supported Composer dependency sets.
+- [ ] Require every configured CI job to pass for the exact candidate commit:
+  quality, metadata backends, lowest dependencies, and highest dependencies.
+  A passing run for an earlier commit is not release evidence.
+- [ ] Complete the full test suite at its configured memory limit on each
+  supported PHP version. Investigate memory exhaustion and test-order-dependent
+  failures; a focused passing test does not clear a failing full-suite gate.
+- [ ] Resolve all findings from `composer audit --locked`, including development
+  dependencies. Record the lockfile and dependency matrix used for the audit;
+  `--no-dev` is an additional production-dependency check, not a substitute.
 - [ ] Review every skip in the release run. Environment-dependent tests required
   by the advertised profile must run; treat their skips as failures.
 - [ ] Verify the AWS SDK operation guard and confirm every SDK operation is
@@ -67,10 +76,6 @@ The initial production profile adds these gates:
   closure, keep liveness and authenticated metrics reachable during the
   configured propagation delay, reject raced S3/admin work with bounded 503s,
   and prove an already admitted streaming response completes.
-- [ ] For a qualified compatible cluster profile, roll API nodes one at a time
-  without affinity and require uninterrupted signed traffic. Treat schema,
-  protocol, storage/fence, tier-map, and encryption-identity changes as
-  maintenance operations rather than rolling application deploys.
 - [ ] Run bounded large-object, multipart, concurrent request, and S3 Select
   expansion profiles, then one uninterrupted 12-hour local-filesystem soak on
   Linux with one API process and the metadata backend selected for the release
@@ -83,6 +88,10 @@ The initial production profile adds these gates:
 ## Later Profiles
 
 ### AWS S3 pre-qualification gate
+
+AWS S3 and cluster test failures in required CI still block a release of the
+current target. Passing those tests alone does not qualify an AWS S3 or cluster
+deployment for production.
 
 - [ ] Render `deploy/aws-s3-profile.cloudformation.yaml` into a new isolated
   stack; confirm it creates only the bucket, bucket policy, and runtime role,
@@ -113,6 +122,13 @@ strict whole-system encryption-at-rest claims, and larger scale profiles are
 not gates for this release. Promote one only for a concrete deployment need,
 define its own acceptance evidence, and keep it experimental until that exact
 profile passes. See the [roadmap](production-feature-roadmap.md).
+
+### Cluster qualification gate
+
+- [ ] For a qualified compatible cluster profile, roll API nodes one at a time
+  without affinity and require uninterrupted signed traffic. Treat schema,
+  protocol, storage/fence, tier-map, and encryption-identity changes as
+  maintenance operations rather than rolling application deploys.
 
 ## Out of Current Scope
 
@@ -149,9 +165,9 @@ and scale levels that were not measured for the exact deployment.
 
 Store release evidence outside the maintained product documentation so static
 test counts and old environment results cannot be mistaken for current proof.
-The evidence should identify the commit, PHP and dependency versions, backend
-versions, operating system, exact profile, commands, skips, duration, and
-result.
+The evidence should identify the commit, required CI run URL and job results,
+PHP and dependency versions, backend versions, operating system, filesystem
+and mount when relevant, exact profile, commands, skips, duration, and result.
 
 Do not tag with a dirty worktree or a pending required gate:
 
